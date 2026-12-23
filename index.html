@@ -29,6 +29,7 @@
       <button type="button" id="konum">Konumum</button>
     </div>
     <p id="senaryoNot" hidden><span>Senaryo açık</span> <button type="button" id="senaryoKapat">Kapat</button></p>
+    <div id="cizBar" hidden><p>Sürünün geçtiği yola sırayla dokunun.</p><div><button type="button" id="cizGeri">Geri al</button><button type="button" id="cizVazgec">Vazgeç</button><button type="button" class="ana" id="cizBitir">Kaydet</button></div></div>
     <div id="zaman" role="group" aria-label="Haritanın tarihi"></div>
     <div id="pencere" role="dialog" aria-labelledby="pBaslik" hidden><div class="satir"><h2 id="pBaslik" tabindex="-1"></h2><button type="button" id="pKapat">Kapat</button></div><div id="pIcerik"></div></div>
   </section>
@@ -58,6 +59,13 @@
       <button class="ana" type="submit">Gözlemi kaydet</button>
     </form>
     <div id="gListe"></div>
+    <h3>Sürü yolları</h3>
+    <p class="soluk">Sürülerin geçtiği yolu muhtardan, çobandan veya ilgili kurumdan öğrenip haritada çizin. Yola yakın yerlerin risk puanı yükselir.</p>
+    <label>Hangi mevsimde kullanılıyor?<select id="suruMevsim"><option value="kis">Kış (Kasım–Nisan)</option><option value="yaz">Yaz (Mayıs–Ekim)</option><option value="hep">Bütün yıl</option></select></label>
+    <label>Bilgiyi kim verdi? (kişi adı yazmayın)<input id="suruKaynak" maxlength="80" autocomplete="off" placeholder="Örneğin: köy muhtarlığı"></label>
+    <div class="dizi"><button type="button" class="ana" id="suruBasla">Haritada çiz</button></div>
+    <label class="tik"><input type="checkbox" id="suruRisk"> Sürü yollarını riske kat</label>
+    <div id="suruListe"></div>
   </section>
 
   <section id="s-ayar" class="sayfa" hidden>
@@ -77,7 +85,7 @@
         <li><b>Yangın:</b> canlı sıcaklık ve nemden Angström indeksi. 2’nin altı 3 puan, 2–2,5 arası 2 puan. Kar varsa veya son 24 saatte 5 mm yağdıysa 1 puan.</li>
         <li><b>Kuraklık:</b> son uydu görüntüsündeki bitki nemi (NDMI), hücrenin mevsim normaliyle karşılaştırılır. 0,03 eksik 2 puan, 0,08 eksik 3 puan. Fark her gün %2 azalır.</li>
         <li><b>Bitki:</b> 2017–2019’dan 2024–2026’ya bitki canlılığı (NDVI) değişimi.</li>
-        <li><b>İnsan baskısı:</b> yola, yerleşime, mesire alanına veya kanala uzaklık.</li>
+        <li><b>İnsan baskısı:</b> yola, yerleşime, mesire alanına veya kanala uzaklık. Sürü yolu çizdiyseniz yola 100 m’den yakın hücre 3, 250 m’den yakın hücre en az 2 puan alır. Bu sınırlar varsayımdır.</li>
       </ul>
       <p>Risk 3’ten küçükse düşük, 3–5,99 orta, 6 ve üstü yüksektir. Puan sınırları ve hassasiyet varsayımdır, uzman onayı bekliyor.</p>
     </details>

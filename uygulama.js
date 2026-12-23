@@ -103,20 +103,28 @@ function yangin(h){
   if(h.yagis>=5)return{puan:1,i,neden:`Son 24 saatte ${tr(h.yagis,1)} mm yağış`};
   return{puan:i<2?3:i<2.5?2:1,i,neden:`Angström indeksi ${tr(i,1)}`};
 }
+// Sürü yolları: köylüden, çobandan veya kurumdan öğrenilip haritada çizilir. Yola yakın hücrenin insan baskısı puanı yükselir.
+// 100 m ve 250 m sınırları varsayımdır. Kış yolu Kasım-Nisan, yaz yolu Mayıs-Ekim arasında geçerlidir.
+let suruYol=depo.al('suru-yol',[]),suruAcik=depo.al('suru-acik',true);const suruBellek=new Map,MEVSIM={kis:'Kış (Kasım–Nisan)',yaz:'Yaz (Mayıs–Ekim)',hep:'Bütün yıl'};
+const mevsimde=(m,t)=>{const a=+t.slice(5,7);return m==='hep'||(m==='kis')===(a>=11||a<=4)};
+function yolUzak(y){ // her hücre ortasının yola uzaklığı (metre)
+  if(!suruBellek.has(y)){const p=y.yol.map(q=>piksel(...q));suruBellek.set(y,HUCRE.map(c=>{const x=c[1]+5,z=c[2]+5;let e=Infinity;for(let i=1;i<p.length;i++){const[ax,az]=p[i-1],dx=p[i][0]-ax,dz=p[i][1]-az,u=Math.min(1,Math.max(0,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));e=Math.min(e,Math.hypot(ax+u*dx-x,az+u*dz-z))}return e*10}))}
+  return suruBellek.get(y)}
+const suruUzak=(i,t)=>suruAcik?suruYol.reduce((e,y)=>mevsimde(y.mevsim,t)?Math.min(e,yolUzak(y)[i]):e,Infinity):Infinity;
 function hesapla(h,uydu,t,sen=senaryo){
   const hs=h&&{...h,T:h.T+sen.T,N:Math.max(5,h.N-sen.N),...(sen.T>0?{kar:h.T+sen.T>5?0:h.kar}:{})},y=yangin(hs),alan=[0,0,0,0];let kuru=0,bulut=0;
   const kalan=uydu?KALAN**Math.max(0,gunFark(uydu.tarih,t)):0,g=yilGunu(t),gu=uydu?yilGunu(uydu.tarih):0;
   const hucre=HUCRE.map((c,i)=>{
     const olcum=uydu?uydu.v[i]:null;if(olcum==null)bulut++;
-    const sapma=(olcum==null?0:(olcum/1000-normal(i,gu))*kalan)-sen.K,k=sapma<=-.08?3:sapma<=-.03?2:1,p=Math.min(3,Math.max(1,c[7]+sen.P)),has=c[4]+1;
+    const sapma=(olcum==null?0:(olcum/1000-normal(i,gu))*kalan)-sen.K,k=sapma<=-.08?3:sapma<=-.03?2:1,su=suruUzak(i,t),p=Math.min(3,Math.max(1,Math.max(c[7],su<=100?3:su<=250?2:1)+sen.P)),has=c[4]+1;
     const risk=(k+c[6]+p+y.puan)/4*has,sinif=risk>=6-1e-9?3:risk>=3-1e-9?2:1;alan[sinif]+=c[3];if(k>1)kuru+=c[3];
-    return{k,b:c[6],p,y:y.puan,has,risk,sinif,sapma,ndmi:normal(i,g)+sapma,bulut:olcum==null};
+    return{k,b:c[6],p,su,y:y.puan,has,risk,sinif,sapma,ndmi:normal(i,g)+sapma,bulut:olcum==null};
   });
   return{hucre,alan,kuru,bulut,yangin:y,hava:hs};
 }
 
 // ---------- 4. HARİTA ----------
-let secim={tur:'simdi',tarih:bugun()},sonuc=null,uydu=null,tema='risk',altlik='harita',seciliHucre=-1,istek=0;
+let cizim=null,secim={tur:'simdi',tarih:bugun()},sonuc=null,uydu=null,tema='risk',altlik='harita',seciliHucre=-1,istek=0;
 const hr=L.map('harita',{zoomControl:false,zoomSnap:.25,minZoom:12,maxZoom:18,maxBounds:[[39.66,39.53],[39.78,39.71]]}).fitBounds(L.latLngBounds(KATMAN.sinir[0]),{paddingTopLeft:[14,20],paddingBottomRight:[14,76]});
 new ResizeObserver(()=>hr.invalidateSize({pan:false})).observe($('harita'));
 hr.attributionControl.setPrefix('Leaflet');L.control.scale({imperial:false}).addTo(hr);
@@ -129,7 +137,7 @@ function altlikKur(){
     altKatman=L.tileLayer(`${PC}data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x?collection=sentinel-2-l2a&item=${uydu.id}&${e}`,{maxZoom:18,maxNativeZoom:15,attribution:'Copernicus Sentinel-2, '+tarihAd(uydu.tarih,{day:'numeric',month:'short',year:'numeric'})})}
   if(altKatman)altKatman.addTo(hr).bringToBack();
 }
-const kareler=HUCRE.map((h,i)=>L.polygon([enBoy(h[1],h[2]),enBoy(h[1]+10,h[2]),enBoy(h[1]+10,h[2]+10),enBoy(h[1],h[2]+10)],{renderer:ciz,weight:.6,color:'#fff',opacity:.5,fillOpacity:.68}).on('click',()=>{hucreAc(i);gorunurYap(i)}));
+const kareler=HUCRE.map((h,i)=>L.polygon([enBoy(h[1],h[2]),enBoy(h[1]+10,h[2]),enBoy(h[1]+10,h[2]+10),enBoy(h[1],h[2]+10)],{renderer:ciz,weight:.6,color:'#fff',opacity:.5,fillOpacity:.68}).on('click',()=>{if(cizim)return;hucreAc(i);gorunurYap(i)}));
 const hucreGrup=L.layerGroup(kareler).addTo(hr);
 const cizgi=(ad,renk,o={})=>L.layerGroup(KATMAN[ad].map(p=>(o.dolgu?L.polygon:L.polyline)(p,{renderer:ciz,color:renk,weight:2,interactive:false,fillOpacity:.35,...o})));
 const VEKTOR={sinir:['Bataklık sınırı',cizgi('sinir','#123a3c',{weight:3}),1],gol:['Kaynak göletleri',cizgi('gol','#1f78b4',{dolgu:1,fillOpacity:.8}),1],su:['Kanal ve dereler',cizgi('su','#1f78b4'),1],yol:['Yollar',cizgi('yol','#5b3a1e',{weight:2.5}),0],mesire:['Mesire alanı',cizgi('mesire','#7a4fa3',{dolgu:1}),0],yerlesim:['Yerleşim',cizgi('yerlesim','#7d7d7d',{dolgu:1}),0],gozlem:['Gözlemler',L.layerGroup(),1]};
@@ -149,6 +157,7 @@ VEKTOR.koruma=['Kesin korunacak alan',L.layerGroup(KORUMA.map(p=>L.polygon(p,{re
 VEKTOR.akis=['Su akış yönü (açık oklar eğimden tahmin)',L.layerGroup([...KATMAN.su.flatMap(p=>{let u=0;const s=[];for(let i=1;i<p.length;i++){const d=hr.distance(p[i-1],p[i]);u+=d;if(u>700||(i===p.length-1&&!s.length&&u>200)){u=0;const a=(Math.atan2((p[i][1]-p[i-1][1])*Math.cos(39.72*Math.PI/180),p[i][0]-p[i-1][0])*180/Math.PI+360)%360;s.push(L.marker(p[i],{icon:ok(a,'#1f78b4'),interactive:false,keyboard:false}))}}return s}),...OKLAR.map(o=>L.marker([o[0],o[1]],{icon:ok(o[2],'#6fb7e0',20),interactive:false,keyboard:false}))]),0];
 VEKTOR.patika=['Patika ve toprak yollar',cizgi('patika','#c2571a',{weight:2.5,dashArray:'4 4'}),0];
 VEKTOR.kamera=['Hayvan sayacı için aday yerler',L.layerGroup(KAMERA.map(p=>L.circleMarker(p,{renderer:ciz,radius:8,color:'#fff',weight:2,fillColor:'#7b2d8b',fillOpacity:1}).bindPopup('Yol burada kanalı kesiyor, sürüler buradan geçebilir. Haritadan çıkarılmış bir tahmindir. Kamera koymak için DKMP izni gerekir.'))),0];
+VEKTOR.suru=['Çizdiğim sürü yolları',L.layerGroup(),1];VEKTOR.suru[1].addTo(hr);
 VEKTOR.koruma[1].addTo(hr);
 const ruzgarKutu=L.control({position:'topleft'});ruzgarKutu.onAdd=()=>{const d=L.DomUtil.create('div','ruzgar');d.id='ruzgar';return d};ruzgarKutu.addTo(hr);
 function ruzgarYaz(){const h=sonuc&&sonuc.hava,e=$('ruzgar');e.hidden=!h||h.Y==null;if(!e.hidden)e.innerHTML=`<svg viewBox="0 0 24 24" style="transform:rotate(${(h.Y+180)%360}deg)" aria-hidden="true"><path d="M12 2l6 8h-4v12h-4V10H6z" fill="currentColor"/></svg><span>Rüzgâr ${YON[Math.floor(((h.Y+22.5)%360)/45)]}dan, ${tr(h.R)} km/sa</span>`.replace('kuzeydan','kuzeyden').replace('güneydan','güneyden')}
@@ -210,12 +219,12 @@ function hucreAc(i){
   const nem=h.bulut?'Bu hücrede bulutsuz ölçüm yok, normal sayıldı':`Bitki nemi normalin ${tr(Math.abs(h.sapma),3)} ${h.sapma<0?'altında':'üstünde'}`;
   const st=(a,b,p)=>`<tr><td>${a}<br><span class="soluk">${b}</span></td><td><span class="im" style="background:${RENK[p]}"></span>${p}</td></tr>`;
   pencere('hucre',`${SINIF[h.sinif]} risk (${tr(h.risk,1)})`,`<p class="soluk">Hücre ${c[0]}, ${BOLGE[c[4]].toLocaleLowerCase('tr')}, ${YUKSEKLIK[i]} m</p>
-   <table>${st('Yangın',y.neden,h.y)}${st('Kuraklık',nem,h.k)}${st('Bitki',`Canlılık değişimi ${c[9]>0?'+':''}${tr(c[9],3)}`,h.b)}${st('İnsan baskısı',`En yakın yol, yerleşim, mesire veya kanal ${tr(c[10])} m`,h.p)}${st('Hassasiyet',BOLGE[c[4]],h.has)}</table>
+   <table>${st('Yangın',y.neden,h.y)}${st('Kuraklık',nem,h.k)}${st('Bitki',`Canlılık değişimi ${c[9]>0?'+':''}${tr(c[9],3)}`,h.b)}${st('İnsan baskısı',`En yakın yol, yerleşim, mesire veya kanal ${tr(c[10])} m${h.su<=250?`, sürü yolu ${tr(h.su)} m`:''}`,h.p)}${st('Hassasiyet',BOLGE[c[4]],h.has)}</table>
    <p style="margin-top:10px">(${h.y} + ${h.k} + ${h.b} + ${h.p}) ÷ 4 × ${h.has} = <b>${tr(h.risk,2)}</b></p>${hucreGrafik(i)}${hucreCog(i)}`);
 }
 // Seçilen hücreyi pencerenin kapatmadığı yere kaydırır
 function gorunurYap(i){const w=$('pencere'),b=hr.getSize(),yan=w.offsetWidth<b.x,n=hr.latLngToContainerPoint(kareler[i].getBounds().getCenter()),hx=yan?(b.x-w.offsetWidth)/2:b.x/2,hy=yan?b.y/2:Math.max(40,(b.y-w.offsetHeight)/2);if(yan?n.x>b.x-w.offsetWidth-30:n.y>b.y-w.offsetHeight-30){if(!onceki)onceki=hr.getCenter();hr.panBy([n.x-hx,n.y-hy])}}
-function hucreCog(i){const[e,a,s,w,u,m,kil,kum,ph,oc]=COGRAFYA[i],r=(x,y)=>`<tr><td>${x}</td><td>${y}</td></tr>`;return`<h3>Coğrafi yapı</h3><table>${r('Eğim','%'+tr(e,1)+(e<.5?', düz':', '+YON[KISA[a]]+' yönüne'))}${r('Sık kamış','%'+tr(s))}${r('Su görülen alan','%'+tr(u))}${r('Islak görülme sıklığı','%'+tr(w))}${r('Metan oluşma olasılığı',['','Düşük','Orta','Yüksek'][m])}${r('Toprak (model)',`kil %${kil}, kum %${kum}`)}${r('Toprak pH (model)',tr(ph,1))}</table><p class="soluk">Toprak değerleri 250 m’lik küresel modelden gelir. Aslay ve Kandemir (2009) Erzincan sütotunun yetiştiği yerde toprak pH’sini 9’un üzerinde ölçtü.</p>`}
+function hucreCog(i){const[e,a,s,w,u,m,kil,kum,ph,oc]=COGRAFYA[i],r=(x,y)=>`<tr><td>${x}</td><td>${y}</td></tr>`;return`<h3>Coğrafi yapı</h3><table>${r('Eğim','%'+tr(e,1)+(e<.5?', düz':', '+YON[KISA[a]]+' yönüne'))}${r('Sık kamış','%'+tr(s))}${r('Su görülen alan','%'+tr(u))}${r('Islak görülme sıklığı','%'+tr(w))}${r('Metan oluşma olasılığı',['','Düşük','Orta','Yüksek'][m])}${r('Toprak (model)',`kil %${kil}, kum %${kum}`)}${r('Toprak pH (model)',tr(ph,1))}</table><p class="soluk">Toprak değerleri 250 m’lik küresel modelden gelir. Aslay ve Kandemir (2009) Erzincan sütotunun yetiştiği yerde toprak pH’sini 8,15–9,10 ölçtü.</p>`}
 function hucreGrafik(i){ // hücrenin mevsim normali, son ölçüm ve ikizin tahmini
   const X=g=>34+(g-75)/250*300,Y=v=>14+(.5-v)/.7*112,n=NORMAL[i].map((v,j)=>`${X(75+j*10).toFixed(1)},${Y(v/1000).toFixed(1)}`).join(' ');let s='';
   if(uydu&&uydu.v[i]!=null){const g=yilGunu(uydu.tarih),v=uydu.v[i]/1000,d=v-normal(i,g);let p='';for(let k=0;k<=35&&g+k<=325;k+=5)p+=(p?' ':'')+X(g+k).toFixed(1)+','+Y(normal(i,g+k)+d*KALAN**k).toFixed(1);s=`<polyline points="${p}" fill="none" stroke="#f47230" stroke-width="2.5"/><circle cx="${X(g)}" cy="${Y(v)}" r="4.5" fill="#257de0" stroke="var(--bg)" stroke-width="2"/>`}
@@ -248,7 +257,7 @@ $('konum').onclick=async()=>{try{const k=await konumAl(),p=[k.latitude,k.longitu
 
 // ---------- 5. SAYFALAR ----------
 function sayfaAc(s){for(const b of document.querySelectorAll('nav button'))b.dataset.s===s?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');for(const e of document.querySelectorAll('.sayfa'))e.hidden=e.id!=='s-'+s;if(s!=='harita')pencereKapat();hr.invalidateSize();sayfalar()}
-document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)sayfaAc(b.dataset.s)};
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b){cizimBitir();sayfaAc(b.dataset.s)}};
 const uyariHtml=(s,b,a)=>`<div class="uyari ${s}"><b>${b}</b><span class="soluk">${a}</span></div>`;
 function sayfalar(){if(!$('s-durum').hidden)durumYaz();if(!$('s-senaryo').hidden)senaryoYaz()}
 function durumYaz(){
@@ -304,6 +313,30 @@ $('gListe').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='gAktar'){indir('eksisu_gozlemler.geojson',gozlem.map(o=>({type:'Feature',properties:{zaman:o.an,tur:TUR[o.tur],hayvan_sayisi:o.adet??null,not:o.not,hucre:o.hucre,ikiz_kuraklik:o.kuraklik,ikiz_risk:o.risk},geometry:{type:'Point',coordinates:[o.yer[1],o.yer[0]]}})));return}
   const i=+b.dataset.sil;if(silinecek!==i){silinecek=i;b.textContent='Silinsin mi?';setTimeout(()=>{if(silinecek===i){silinecek=-1;if(b.isConnected)b.textContent='Sil'}},4000);return}
   silinecek=-1;gozlem.splice(i,1);depo.yaz('gozlem',gozlem);gozlemCiz()};
+
+// Sürü yolu çizme
+const SURU_RENK={kis:'#1b4f8a',yaz:'#c2571a',hep:'#7b2d8b'};
+function suruCiz(){
+  const g=VEKTOR.suru[1];g.clearLayers();for(const y of suruYol)L.polyline(y.yol,{renderer:ciz,color:SURU_RENK[y.mevsim],weight:5,opacity:.9,interactive:false}).addTo(g);
+  $('suruRisk').checked=suruAcik;
+  $('suruListe').innerHTML=suruYol.map((y,i)=>`<div class="gz"><div><b>Sürü yolu ${i+1}, ${tr(y.metre)} m</b><br><span class="soluk">${MEVSIM[y.mevsim]}. Bilgi: ${y.kaynak?kacir(y.kaynak):'yazılmadı'}</span></div><button type="button" data-sil="${i}">Sil</button></div>`).join('')+(suruYol.length?'<div class="dizi"><button type="button" id="suruAktar">Sürü yollarını QGIS için indir</button></div>':'<p class="soluk" style="margin-top:12px">Henüz yol çizilmedi.</p>');
+}
+function suruYenile(){depo.yaz('suru-yol',suruYol);suruCiz();yenile()}
+function cizimBitir(kaydet){
+  const c=cizim;if(!c)return;cizim=null;c.hat.remove();$('cizBar').hidden=true;$('dugmeler').hidden=false;
+  if(kaydet&&c.yol.length>1){let m=0;for(let i=1;i<c.yol.length;i++)m+=hr.distance(c.yol[i-1],c.yol[i]);suruYol.push({an:new Date().toISOString(),yol:c.yol,metre:Math.round(m/10)*10,mevsim:$('suruMevsim').value,kaynak:$('suruKaynak').value.trim()});suruYenile()}
+}
+function cizimGoster(){cizim.hat.clearLayers();L.polyline(cizim.yol,{renderer:ciz,color:'#7b2d8b',weight:5,interactive:false}).addTo(cizim.hat);cizim.yol.forEach(p=>L.circleMarker(p,{renderer:ciz,radius:5,color:'#fff',weight:2,fillColor:'#7b2d8b',fillOpacity:1,interactive:false}).addTo(cizim.hat));$('cizBitir').disabled=cizim.yol.length<2}
+$('suruBasla').onclick=()=>{sayfaAc('harita');pencereKapat();cizimBitir();cizim={yol:[],hat:L.layerGroup().addTo(hr)};$('cizBar').hidden=false;$('dugmeler').hidden=true;cizimGoster()};
+hr.on('click',e=>{if(cizim){cizim.yol.push([+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]);cizimGoster()}});
+$('cizGeri').onclick=()=>{if(cizim){cizim.yol.pop();cizimGoster()}};$('cizBitir').onclick=()=>cizimBitir(true);$('cizVazgec').onclick=()=>cizimBitir(false);
+$('suruRisk').onchange=()=>{suruAcik=$('suruRisk').checked;depo.yaz('suru-acik',suruAcik);yenile()};
+let suruSil=-1;
+$('suruListe').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='suruAktar'){indir('eksisu_suru_yollari.geojson',suruYol.map(y=>({type:'Feature',properties:{mevsim:MEVSIM[y.mevsim],bilgi:y.kaynak,uzunluk_m:y.metre,kayit:y.an},geometry:{type:'LineString',coordinates:y.yol.map(p=>[p[1],p[0]])}})));return}
+  const i=+b.dataset.sil;if(suruSil!==i){suruSil=i;b.textContent='Silinsin mi?';setTimeout(()=>{if(suruSil===i){suruSil=-1;if(b.isConnected)b.textContent='Sil'}},4000);return}
+  suruSil=-1;suruYol.splice(i,1);suruYenile()};
+suruCiz();
 
 // Ayarlar
 for(const[i,k]of[['aIst','kanal-ist'],['aMak','kanal-mak'],['aSay','kanal-say']]){$(i).value=depo.al(k,'');$(i).onchange=async()=>{const v=$(i).value.trim();if(v&&!/^\d{1,10}$/.test(v)){$(i).value='';return}depo.yaz(k,v);await kanallariAl();if(i==='aIst')$('aIstNot').textContent=!istasyon?'Son ölçüm bir saatten yeniyse sıcaklık ve nem istasyondan alınır.':istasyon.hata||`Bağlandı. Son ölçüm ${tr(istasyon.T,1)} °C, nem %${tr(istasyon.N)}${istasyon.yeni?'.':istasyon.makul?', ama bir saatten eski olduğu için kullanılmıyor.':'. Bu değerler gerçekçi değil, sensörü ve kanal numarasını kontrol edin.'}`;zamanKur();yenile()}}
