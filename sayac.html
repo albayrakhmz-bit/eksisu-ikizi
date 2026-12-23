@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hayvan sayacı</title>
+<meta name="theme-color" content="#123a3c">
+<link rel="icon" href="ikon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="stil.css">
+<style>
+body{height:auto;min-height:100dvh;overflow:auto;display:block}
+.ic{max-width:760px;margin:0 auto;padding:16px}
+#sahne{position:relative;background:#10292a;border-radius:6px;overflow:hidden;min-height:180px;margin-top:14px}
+#sahne canvas{display:block;width:100%;height:auto}
+#say{font-size:56px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.ic label{display:grid;gap:5px;margin-top:14px;font-weight:500}
+input[type=file]{padding:8px}
+</style>
+</head>
+<body>
+<header id="ust"><div class="satir"><h1>Ekşisu Sazlığı</h1><a href="index.html" style="color:#fff;padding:10px 0">Haritaya dön</a></div><p id="ozet">Hayvan sayacı</p></header>
+<div class="ic">
+  <p>Kamera, sarı çizgiyi geçen koyun, sığır ve atları yapay zekâ ile sayar. Görüntü telefondan çıkmaz ve kaydedilmez. Yalnızca sayı gönderilir.</p>
+  <div class="dizi"><button type="button" class="ana" id="kamera">Kamerayı aç</button><button type="button" id="dur" disabled>Durdur</button></div>
+  <label>Veya fotoğraf ya da video seç<input type="file" id="dosya" accept="image/*,video/*"></label>
+  <div id="sahne"><canvas id="tuval" width="640" height="360"></canvas></div>
+  <p id="durumY" class="soluk" role="status" style="margin-top:8px">Hazır.</p>
+  <div class="blok"><p>Bugün çizgiyi geçen</p><p id="say">0</p><p class="soluk" id="ayrinti"></p></div>
+  <div class="dizi"><button type="button" id="sifirla">Bugünün sayısını sil</button></div>
+  <label>ThingSpeak yazma anahtarı (isteğe bağlı)<input id="anahtar" autocomplete="off" spellcheck="false"></label>
+  <p class="soluk">Anahtar yalnızca bu telefonda durur. Girilirse yeni geçişler dakikada bir haritaya gönderilir.</p>
+  <details><summary>Sayaç neyi yapamaz?</summary><p>Model keçiyi tanımak için eğitilmedi, keçiyi koyun veya köpek sanabilir. Sürü sıkışıksa eksik sayar. Kullanmadan önce bir videoda elle sayıp karşılaştırın ve hatayı rapora yazın.</p><p>Gerçek sazlığa kamera koymak için DKMP izni gerekir. İnsan görüntüsü alınabileceği için kişisel verilerin korunması da ayrıca değerlendirilmelidir.</p></details>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" integrity="sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" integrity="sha384-7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl" crossorigin="anonymous"></script>
+<script src="sayac.js"></script>
+</body>
+</html>
