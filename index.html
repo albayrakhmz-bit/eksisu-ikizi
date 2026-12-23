@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ekşisu Sazlığı İkizi</title>
+<meta name="description" content="Ekşisu Sazlığı'nın canlı hava ve uydu verisiyle değişen risk haritası.">
+<meta name="theme-color" content="#123a3c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="ikon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header id="ust">
+  <div class="satir"><h1>Ekşisu Sazlığı</h1><button id="canli" type="button" aria-label="Verileri yenile"><i></i><span>Bağlanıyor</span></button></div>
+  <p id="ozet" aria-live="polite">Risk hesaplanıyor</p>
+  <div id="cubuk" aria-hidden="true"><i class="r3"></i><i class="r2"></i><i class="r1"></i></div>
+  <p id="lejant"></p>
+</header>
+
+<main>
+  <section id="s-harita" class="etkin" aria-label="Harita">
+    <div id="harita"></div>
+    <div id="dugmeler">
+      <button type="button" id="katmanAc">Katmanlar</button>
+      <button type="button" id="konum">Konumum</button>
+    </div>
+    <p id="senaryoNot" hidden><span>Senaryo açık</span> <button type="button" id="senaryoKapat">Kapat</button></p>
+    <div id="zaman" role="group" aria-label="Haritanın tarihi"></div>
+    <div id="pencere" role="dialog" aria-labelledby="pBaslik" hidden><div class="satir"><h2 id="pBaslik" tabindex="-1"></h2><button type="button" id="pKapat">Kapat</button></div><div id="pIcerik"></div></div>
+  </section>
+
+  <section id="s-durum" class="sayfa" hidden><h2>Durum</h2><div id="durum"></div></section>
+
+  <section id="s-senaryo" class="sayfa" hidden>
+    <h2>Ya şöyle olursa?</h2>
+    <p class="soluk">Ayarları değiştirin, harita o koşullara göre yeniden hesaplanır. Gerçek veriye dokunulmaz.</p>
+    <label class="ayar">Sıcaklık artışı <output id="oT"></output><input type="range" id="sT" min="0" max="20" value="0"></label>
+    <label class="ayar">Hava neminde azalma <output id="oN"></output><input type="range" id="sN" min="0" max="50" step="5" value="0"></label>
+    <label class="ayar">Bitki neminde azalma (NDMI) <output id="oK"></output><input type="range" id="sK" min="0" max="0.15" step="0.01" value="0"></label>
+    <label class="ayar">İnsan baskısı <output id="oP"></output><input type="range" id="sP" min="-1" max="1" value="0"></label>
+    <div id="senaryoSonuc" class="blok" aria-live="polite"></div>
+    <div class="dizi"><button type="button" class="ana" id="senaryoGoster">Haritada göster</button><button type="button" id="senaryoSifirla">Sıfırla</button></div>
+  </section>
+
+  <section id="s-gozlem" class="sayfa" hidden>
+    <h2>Gözlem ekle</h2>
+    <p class="soluk">Sazlığa girmeyin. Gözlemi yoldan veya mesire alanından yapın, bitki koparmayın.</p>
+    <form id="gForm">
+      <label>Ne gördünüz?<select id="gTur"><option value="nemli">Saz yeşil veya nemli</option><option value="kuru">Saz sararmış veya kuru</option><option value="su">Su yüzeyi görünüyor</option><option value="duman">Duman veya yanık izi</option><option value="baski">Çöp, kazı veya başka insan etkisi</option></select></label>
+      <label>Not (isteğe bağlı)<input id="gNot" maxlength="200" autocomplete="off"></label>
+      <div class="dizi"><button type="button" id="gKonum">Konumumu kullan</button><button type="button" id="gMerkez">Harita ortasını kullan</button></div>
+      <p id="gYer" class="soluk" role="status">Konum seçilmedi.</p>
+      <button class="ana" type="submit">Gözlemi kaydet</button>
+    </form>
+    <div id="gListe"></div>
+  </section>
+
+  <section id="s-ayar" class="sayfa" hidden>
+    <h2>Ayarlar</h2>
+    <h3>Okul istasyonu</h3>
+    <label>ThingSpeak kanal numarası<input id="aIst" inputmode="numeric" autocomplete="off"></label>
+    <p class="soluk" id="aIstNot">Son ölçüm bir saatten yeniyse sıcaklık ve nem istasyondan alınır.</p>
+    <h3>Maket (isteğe bağlı)</h3>
+    <label>ThingSpeak kanal numarası<input id="aMak" inputmode="numeric" autocomplete="off"></label>
+    <p class="soluk">Boş bırakırsanız uygulama maketsiz çalışır.</p>
+    <details><summary>Risk nasıl hesaplanıyor?</summary>
+      <p>Sazlık 100 m × 100 m’lik 340 hücreye ayrıldı. Her hücre dört tehlikeden 1–3 puan alır. Puanların ortalaması hassasiyetle (1–3) çarpılır.</p>
+      <ul>
+        <li><b>Yangın:</b> canlı sıcaklık ve nemden Angström indeksi. 2’nin altı 3 puan, 2–2,5 arası 2 puan. Kar varsa veya son 24 saatte 5 mm yağdıysa 1 puan.</li>
+        <li><b>Kuraklık:</b> son uydu görüntüsündeki bitki nemi (NDMI), hücrenin mevsim normaliyle karşılaştırılır. 0,03 eksik 2 puan, 0,08 eksik 3 puan. Fark her gün %2 azalır.</li>
+        <li><b>Bitki:</b> 2017–2019’dan 2024–2026’ya bitki canlılığı (NDVI) değişimi.</li>
+        <li><b>İnsan baskısı:</b> yola, yerleşime, mesire alanına veya kanala uzaklık.</li>
+      </ul>
+      <p>Risk 3’ten küçükse düşük, 3–5,99 orta, 6 ve üstü yüksektir. Puan sınırları ve hassasiyet varsayımdır, uzman onayı bekliyor.</p>
+    </details>
+    <details><summary>Ne kadar güvenilir?</summary>
+      <p>Kuraklık tahmini 2017–2026 verisiyle, her yıl sırayla dışarıda bırakılarak Haziran–Eylül için sınandı. 5–14 gün sonrası için kuru hücrelerin %76’sını yakaladı, kuru dediği hücrelerin %80’i doğru çıktı. 25–35 günde yakalama %40’a iner. Kış ayları ve yangın puanı sınanmadı.</p>
+    </details>
+    <details><summary>Veri kaynakları</summary>
+      <p>Hava: Open-Meteo (CC BY 4.0). Uydu: Copernicus Sentinel-2, Microsoft Planetary Computer. Harita: © OpenStreetMap katkıcıları (ODbL). Yükseklik: SRTM.</p>
+      <p>Bu uygulama bir öğrenci projesidir. Resmî yangın veya kuraklık uyarısı değildir.</p>
+    </details>
+  </section>
+</main>
+
+<nav aria-label="Bölümler">
+  <button type="button" data-s="harita" aria-current="page">Harita</button>
+  <button type="button" data-s="durum">Durum</button>
+  <button type="button" data-s="senaryo">Senaryo</button>
+  <button type="button" data-s="gozlem">Gözlem</button>
+  <button type="button" data-s="ayar">Ayarlar</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous"></script>
+<script src="veri.js"></script>
+<script src="uygulama.js"></script>
+</body>
+</html>
