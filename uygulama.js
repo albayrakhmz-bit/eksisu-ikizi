@@ -259,7 +259,7 @@ $('konum').onclick=async()=>{try{const k=await konumAl(),p=[k.latitude,k.longitu
 function sayfaAc(s){for(const b of document.querySelectorAll('nav button'))b.dataset.s===s?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');for(const e of document.querySelectorAll('.sayfa'))e.hidden=e.id!=='s-'+s;if(s!=='harita')pencereKapat();hr.invalidateSize();sayfalar()}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b){cizimBitir();sayfaAc(b.dataset.s)}};
 const uyariHtml=(s,b,a)=>`<div class="uyari ${s}"><b>${b}</b><span class="soluk">${a}</span></div>`;
-function sayfalar(){if(!$('s-durum').hidden)durumYaz();if(!$('s-senaryo').hidden)senaryoYaz()}
+function sayfalar(){if(!$('s-durum').hidden)durumYaz();if(!$('s-koruma').hidden)korumaYaz();if(!$('s-senaryo').hidden)senaryoYaz()}
 function durumYaz(){
   const sn=simdikiHava(),b=bugun(),u=[],y=yangin(sn),gunler=[];
   for(let i=0;i<=7;i++){const t=iso(new Date(+gunden(b)+i*GUN)),h=hava&&kosul(hava.saat,t+'T13:00');if(h)gunler.push([t,h,yangin(h)])}
@@ -272,6 +272,7 @@ function durumYaz(){
   let h=u.join('')+'<h3>Hava</h3>'+(sn?`<p class="soluk">${sn.kaynak}, ${new Date(sn.kaynak==='Okul istasyonu'?istasyon.an:sn.an).toLocaleString('tr-TR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}</p><div class="deger">${d('Sıcaklık',tr(sn.T,1)+' °C')}${d('Nem','%'+tr(sn.N))}${d('Rüzgâr'+(sn.Y==null?'':', '+yonAd(sn.Y)),tr(sn.R)+' km/sa')}${d('24 saatlik yağış',tr(sn.yagis,1)+' mm')}${d('Kar',tr(sn.kar*100)+' cm')}${d('Angström',y.i==null?'–':tr(y.i,1))}</div>`:'<p>Hava verisi yok.</p>');
   if(istasyon&&!istasyon.yeni)h+=`<p class="soluk" style="margin-top:10px">${istasyon.hata||!istasyon.makul&&'İstasyonun ölçümü gerçekçi değil, hava başka kaynaktan alınıyor.'||'İstasyonun son ölçümü bir saatten eski, hava Open-Meteo’dan alınıyor.'}</p>`;
   if(gunler.length)h+=`<h3>7 günlük yangın tehlikesi</h3><table><thead><tr><th>Gün, 13.00</th><th>Sıcaklık</th><th>Nem</th><th>Tehlike</th></tr></thead><tbody>${gunler.map(g=>`<tr><td>${tarihAd(g[0],{weekday:'short',day:'numeric',month:'short'})}</td><td>${tr(g[1].T)} °C</td><td>%${tr(g[1].N)}</td><td><span class="im" style="background:${RENK[g[2].puan]}"></span>${YANGIN[g[2].puan]}</td></tr>`).join('')}</tbody></table>`;
+  h+=kaliteHtml();
   h+='<h3>Uydu</h3>';if(uydu&&sonuc){const f=gunFark(uydu.tarih,secim.tarih);h+=`<p>${secim.tur==='gecmis'?'Seçilen tarih için son':'Son'} kullanılabilir görüntü ${tarihAd(uydu.tarih,{day:'numeric',month:'long',year:'numeric'})}, ${f} gün önce. ${sonuc.bulut?sonuc.bulut+' hücrede ölçüm yok. ':''}Mevsim normalinden kuru alan ${tr(sonuc.kuru)} hektar.</p>`;if(uy&&f>30)h+='<p class="soluk" style="margin-top:6px">Kar, bulut ve kış dönemi yüzünden yeni ölçüm yok. Kuraklık puanı zamanla normale yaklaşır, yangın puanı canlı havayla değişmeye devam eder.</p>'}else h+='<p>Uydu verisi alınamadı.</p>';
   // Su dengesi: 336,5 ha sazlık, FAO referans buharlaşması; mesire kaynağı tescil belgesine göre 1-10 L/sn
   const gi=hava&&hava.gunluk?hava.gunluk.time.indexOf(b):-1,et=gi>=0?hava.gunluk.et0_fao_evapotranspiration[gi]:null;
@@ -294,23 +295,23 @@ const senaryoSil=()=>{for(const i of['sT','sN','sK','sP'])$(i).value=0;senaryoUy
 $('senaryoSifirla').onclick=$('senaryoKapat').onclick=senaryoSil;$('senaryoGoster').onclick=()=>sayfaAc('harita');
 
 // Gözlem: ikizin o andaki puanıyla birlikte saklanır, böylece model sahadaki gözlemle karşılaştırılabilir
-let gozlem=depo.al('gozlem',[]),gYer=null;const TUR={nemli:'Saz yeşil veya nemli',kuru:'Saz sararmış veya kuru',su:'Su yüzeyi görünüyor',duman:'Duman veya yanık izi',baski:'İnsan etkisi',suru:'Otlayan sürü'};
+let gozlem=depo.al('gozlem',[]),gYer=null,gOto=false;const TUR={nemli:'Saz yeşil veya nemli',kuru:'Saz sararmış veya kuru',su:'Su yüzeyi görünüyor',duman:'Duman veya yanık izi',baski:'İnsan etkisi',suru:'Otlayan sürü',kalabalik:'Mesire alanındaki kişi sayısı'},SAYILI={suru:'hayvan',kalabalik:'kişi'};
 function yerYaz(p,a){gYer=p;const i=hucreBul(...p);$('gYer').textContent=`${i>=0?'Hücre '+HUCRE[i][0]:'Sazlık hücrelerinin dışında'}${a?`, konum hatası yaklaşık ${tr(a)} m`:''}.`}
 $('gKonum').onclick=async()=>{$('gYer').textContent='Konum alınıyor…';try{const k=await konumAl();yerYaz([k.latitude,k.longitude],k.accuracy)}catch(h){$('gYer').textContent=h.message}};
 $('gMerkez').onclick=()=>{const c=hr.getCenter();yerYaz([c.lat,c.lng])};
-$('gTur').onchange=()=>$('gAdetL').hidden=$('gTur').value!=='suru';
-$('gForm').onsubmit=e=>{e.preventDefault();if(!gYer){$('gYer').textContent='Önce konum seçin.';return}
+$('gTur').onchange=()=>{const t=$('gTur').value;$('gAdetL').hidden=!SAYILI[t];$('gAdetAd').textContent=`Kaç ${SAYILI[t]||'hayvan'}?`;if(t==='kalabalik'){gYer=mesireOrta();$('gYer').textContent='Yer: mesire alanı.'}else if(gOto){gYer=null;$('gYer').textContent='Konum seçilmedi.'}gOto=t==='kalabalik'};
+$('gForm').onsubmit=e=>{e.preventDefault();if(SAYILI[$('gTur').value]&&$('gAdet').value===''){$('gYer').textContent='Önce sayıyı yazın.';$('gAdet').focus();return}if(!gYer){$('gYer').textContent='Önce konum seçin.';return}
   const i=hucreBul(...gYer),m=secim.tur==='simdi'&&!senaryoVar()&&sonuc&&i>=0?sonuc.hucre[i]:null;
-  gozlem.unshift({an:new Date().toISOString(),tur:$('gTur').value,adet:$('gTur').value==='suru'?Math.max(0,Math.round(+$('gAdet').value||0)):null,not:$('gNot').value.trim(),yer:gYer,hucre:i>=0?HUCRE[i][0]:null,kuraklik:m?m.k:null,risk:m?+m.risk.toFixed(2):null});
-  depo.yaz('gozlem',gozlem);$('gNot').value='';gYer=null;$('gYer').textContent='Gözlem kaydedildi.';gozlemCiz()};
+  gozlem.unshift({an:new Date().toISOString(),tur:$('gTur').value,adet:SAYILI[$('gTur').value]?Math.max(0,Math.round(+$('gAdet').value||0)):null,not:$('gNot').value.trim(),yer:gYer,hucre:i>=0?HUCRE[i][0]:null,kuraklik:m?m.k:null,risk:m?+m.risk.toFixed(2):null});
+  depo.yaz('gozlem',gozlem);$('gNot').value=$('gAdet').value='';gYer=$('gTur').value==='kalabalik'?mesireOrta():null;$('gYer').textContent='Gözlem kaydedildi.';gozlemCiz()};
 function gozlemCiz(){
   const g=VEKTOR.gozlem[1];g.clearLayers();for(const o of gozlem)L.circleMarker(o.yer,{radius:8,color:'#fff',weight:2.5,fillColor:o.tur==='duman'?'#c22f2a':o.tur==='kuru'?'#a86c00':'#257de0',fillOpacity:1}).bindTooltip(TUR[o.tur]).addTo(g);
   const e=gozlem.filter(o=>o.kuraklik!=null&&(o.tur==='kuru'||o.tur==='nemli')),u=e.filter(o=>(o.kuraklik>1)===(o.tur==='kuru')).length;
-  $('gListe').innerHTML=gozlem.length?`<h3>Kayıtlı gözlemler (${gozlem.length})</h3>${e.length?`<p class="soluk">İkiz, karşılaştırılabilen ${e.length} gözlemin ${u} tanesiyle uyuşuyor.</p>`:''}<div class="dizi" style="margin-bottom:14px"><button type="button" id="gAktar">GeoJSON olarak aktar</button></div>${gozlem.map((o,i)=>`<div class="gz"><div><b>${TUR[o.tur]}${o.adet!=null?', '+tr(o.adet)+' hayvan':''}</b><br><span class="soluk">${new Date(o.an).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${o.hucre?', hücre '+o.hucre:''}${o.kuraklik?', ikizin kuraklık puanı '+o.kuraklik:''}${o.not?'<br>'+kacir(o.not):''}</span></div><button type="button" data-sil="${i}">Sil</button></div>`).join('')}`:'<h3>Kayıtlı gözlemler</h3><p class="soluk">Henüz gözlem yok. Kayıtlar yalnızca bu telefonda durur.</p>';
+  $('gListe').innerHTML=gozlem.length?`<h3>Kayıtlı gözlemler (${gozlem.length})</h3>${e.length?`<p class="soluk">İkiz, karşılaştırılabilen ${e.length} gözlemin ${u} tanesiyle uyuşuyor.</p>`:''}<div class="dizi" style="margin-bottom:14px"><button type="button" id="gAktar">GeoJSON olarak aktar</button></div>${gozlem.map((o,i)=>`<div class="gz"><div><b>${TUR[o.tur]}${o.adet!=null?', '+tr(o.adet)+' '+SAYILI[o.tur]:''}</b><br><span class="soluk">${new Date(o.an).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${o.hucre?', hücre '+o.hucre:''}${o.kuraklik?', ikizin kuraklık puanı '+o.kuraklik:''}${o.not?'<br>'+kacir(o.not):''}</span></div><button type="button" data-sil="${i}">Sil</button></div>`).join('')}`:'<h3>Kayıtlı gözlemler</h3><p class="soluk">Henüz gözlem yok. Kayıtlar yalnızca bu telefonda durur.</p>';
 }
 let silinecek=-1;
 $('gListe').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='gAktar'){indir('eksisu_gozlemler.geojson',gozlem.map(o=>({type:'Feature',properties:{zaman:o.an,tur:TUR[o.tur],hayvan_sayisi:o.adet??null,not:o.not,hucre:o.hucre,ikiz_kuraklik:o.kuraklik,ikiz_risk:o.risk},geometry:{type:'Point',coordinates:[o.yer[1],o.yer[0]]}})));return}
+  if(b.id==='gAktar'){indir('eksisu_gozlemler.geojson',gozlem.map(o=>({type:'Feature',properties:{zaman:o.an,tur:TUR[o.tur],hayvan_sayisi:o.tur==='suru'?o.adet:null,kisi_sayisi:o.tur==='kalabalik'?o.adet:null,not:o.not,hucre:o.hucre,ikiz_kuraklik:o.kuraklik,ikiz_risk:o.risk},geometry:{type:'Point',coordinates:[o.yer[1],o.yer[0]]}})));return}
   const i=+b.dataset.sil;if(silinecek!==i){silinecek=i;b.textContent='Silinsin mi?';setTimeout(()=>{if(silinecek===i){silinecek=-1;if(b.isConnected)b.textContent='Sil'}},4000);return}
   silinecek=-1;gozlem.splice(i,1);depo.yaz('gozlem',gozlem);gozlemCiz()};
 
@@ -345,7 +346,7 @@ for(const[i,k]of[['aIst','kanal-ist'],['aMak','kanal-mak'],['aSay','kanal-say']]
 function canliYaz(){const c=$('canli'),e=c.lastElementChild,dk=hava?Math.round((Date.now()-hava.an)/6e4):null;c.className=cevrimici&&dk<30?'acik':'eski';e.textContent=dk==null?'Veri yok':cevrimici&&dk<1?'Canlı, şimdi güncellendi':cevrimici&&dk<30?`Canlı, ${dk} dk önce`:`Çevrimdışı, son veri ${new Date(hava.an).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`}
 async function tazele(uyduDa){
   if(secim.tur==='simdi'&&secim.tarih!==bugun())secim.tarih=bugun();
-  const[h]=await Promise.allSettled([havaAl(),kanallariAl()]);cevrimici=h.status==='fulfilled';canliYaz();zamanKur();await yenile();
+  const[h]=await Promise.allSettled([havaAl(),kanallariAl(),ekVeriAl()]);cevrimici=h.status==='fulfilled';canliYaz();zamanKur();await yenile();
   if(uyduDa||Date.now()-depo.al('sahne-arama',0)>6*36e5)try{const n=sahneler.length;await yeniSahneAra();if(sahneler.length!==n)await yenile()}catch{}
 }
 $('canli').onclick=()=>{$('canli').lastElementChild.textContent='Yenileniyor…';tazele(true)};

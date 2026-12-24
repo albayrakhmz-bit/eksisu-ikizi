@@ -36,6 +36,8 @@
 
   <section id="s-durum" class="sayfa" hidden><h2>Durum</h2><div id="durum"></div></section>
 
+  <section id="s-koruma" class="sayfa" hidden><h2>Koruma</h2><div id="koruma"></div></section>
+
   <section id="s-senaryo" class="sayfa" hidden>
     <h2>Ya şöyle olursa?</h2>
     <p class="soluk">Ayarları değiştirin, harita o koşullara göre yeniden hesaplanır. Gerçek veriye dokunulmaz.</p>
@@ -51,8 +53,8 @@
     <h2>Gözlem ekle</h2>
     <p class="soluk">Sazlığa girmeyin. Gözlemi yoldan veya mesire alanından yapın, bitki koparmayın.</p>
     <form id="gForm">
-      <label>Ne gördünüz?<select id="gTur"><option value="nemli">Saz yeşil veya nemli</option><option value="kuru">Saz sararmış veya kuru</option><option value="su">Su yüzeyi görünüyor</option><option value="duman">Duman veya yanık izi</option><option value="suru">Otlayan sürü</option><option value="baski">Çöp, kazı veya başka insan etkisi</option></select></label>
-      <label id="gAdetL" hidden>Kaç hayvan?<input id="gAdet" type="number" min="0" max="20000" inputmode="numeric"></label>
+      <label>Ne gördünüz?<select id="gTur"><option value="nemli">Saz yeşil veya nemli</option><option value="kuru">Saz sararmış veya kuru</option><option value="su">Su yüzeyi görünüyor</option><option value="duman">Duman veya yanık izi</option><option value="suru">Otlayan sürü</option><option value="baski">Çöp, kazı veya başka insan etkisi</option><option value="kalabalik">Mesire alanındaki kişi sayısı</option></select></label>
+      <label id="gAdetL" hidden><span id="gAdetAd">Kaç hayvan?</span><input id="gAdet" type="number" min="0" max="20000" inputmode="numeric"></label>
       <label>Not (isteğe bağlı)<input id="gNot" maxlength="200" autocomplete="off"></label>
       <div class="dizi"><button type="button" id="gKonum">Konumumu kullan</button><button type="button" id="gMerkez">Harita ortasını kullan</button></div>
       <p id="gYer" class="soluk" role="status">Konum seçilmedi.</p>
@@ -93,7 +95,7 @@
       <p>Kuraklık tahmini 2017–2026 verisiyle, her yıl sırayla dışarıda bırakılarak Haziran–Eylül için sınandı. 5–14 gün sonrası için kuru hücrelerin %76’sını yakaladı, kuru dediği hücrelerin %80’i doğru çıktı. 25–35 günde yakalama %40’a iner. Kış ayları ve yangın puanı sınanmadı.</p>
     </details>
     <details><summary>Veri kaynakları</summary>
-      <p>Hava: Open-Meteo (CC BY 4.0). Uydu: Copernicus Sentinel-2, Microsoft Planetary Computer. Harita: © OpenStreetMap katkıcıları (ODbL). Yükseklik: SRTM ve Copernicus DEM. Arazi: ESA WorldCover 2021. Toprak: SoilGrids (ISRIC). Koruma sınırı: Resmî Gazete, 23.05.2025, Karar 9872.</p>
+      <p>Hava: Open-Meteo (CC BY 4.0). Uydu: Copernicus Sentinel-2, Microsoft Planetary Computer. Hava kalitesi: CAMS ENSEMBLE, Copernicus Atmosfer İzleme Servisi, Open-Meteo aracılığıyla. Harita: © OpenStreetMap katkıcıları (ODbL). Yükseklik: SRTM ve Copernicus DEM. Arazi: ESA WorldCover 2021. Toprak: SoilGrids (ISRIC). Koruma sınırı: Resmî Gazete, 23.05.2025, Karar 9872.</p>
       <p>Bu uygulama bir öğrenci projesidir. Resmî yangın veya kuraklık uyarısı değildir.</p>
     </details>
   </section>
@@ -102,6 +104,7 @@
 <nav aria-label="Bölümler">
   <button type="button" data-s="harita" aria-current="page">Harita</button>
   <button type="button" data-s="durum">Durum</button>
+  <button type="button" data-s="koruma">Koruma</button>
   <button type="button" data-s="senaryo">Senaryo</button>
   <button type="button" data-s="gozlem">Gözlem</button>
   <button type="button" data-s="ayar">Ayarlar</button>
@@ -109,6 +112,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous"></script>
 <script src="veri.js"></script>
 <script src="cografya.js"></script>
+<script src="koruma.js"></script>
 <script src="uygulama.js"></script>
 </body>
 </html>

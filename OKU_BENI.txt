@@ -1,0 +1,35 @@
+EKŞİSU SAZLIĞI İKİZİ: MOBİL UYGULAMA
+
+TELEFONA KURMA
+Adres: https://albayrakhmz-bit.github.io/eksisu-ikizi/
+1. Adresi telefonda Chrome ile açın.
+2. Menüden "Ana ekrana ekle"yi seçin. iPhone'da Safari > Paylaş > Ana Ekrana Ekle.
+
+UYGULAMAYI GÜNCELLEME
+1. Değişen dosyayı düzenleyin, sw.js içindeki SURUM sayısını artırın.
+2. github.com/albayrakhmz-bit/eksisu-ikizi sayfasında Add file > Upload files > Commit changes.
+3. Site birkaç dakika içinde yenilenir.
+Bu adres herkese açıktır. Dosyalara öğrenci adı, şifre veya yazma anahtarı koymayın.
+
+BİLGİSAYARDA AÇMA
+Aynı adresi tarayıcıda açın veya index.html dosyasına çift tıklayın.
+Çift tıklayınca arka harita görünmezse altlığı "Son uydu fotoğrafı" yapın.
+
+OKUL İSTASYONUNU BAĞLAMA
+1. thingspeak.com'da bir kanal açın. Alanlar: 1 sıcaklık, 2 nem, 3 basınç, 4 yağış.
+2. Kanalı Sharing bölümünden herkese açık yapın. Kanal konumunu yazmayın.
+3. Write API Key değerini Kodlar/esp32_hava_istasyonu kodundaki TS_YAZMA_ANAHTARI yerine yazın.
+4. Kanal numarasını uygulamada Ayarlar bölümüne yazın.
+Maket için ayrı bir kanal açın. Alanlar: 1 nem A, 2 nem B, 3 B için tahmin.
+
+DOSYALAR
+index.html: ekranlar | stil.css: görünüm | uygulama.js: canlı veri, model, harita
+veri.js: hücreler, mevsim normalleri, harita çizgileri | sw.js: internetsiz açılış
+cografya.js ve k-*.png: coğrafi yapı katmanları | sayac.html, sayac.js: hayvan sayacı
+koruma.js: Koruma sayfası, hava kalitesi ve toprak nemi. Nadir bitkilerin yerini bu dosyaya yazmayın.
+
+HAYVAN SAYACI
+1. Uygulamada Ayarlar > Hayvan sayacını aç. Telefonu, sürü ekranı bir yandan öbür yana geçecek biçimde sabitleyin.
+2. Haritaya bağlamak için ThingSpeak'te ayrı bir kanal açın (alan 1: geçen hayvan). Yazma anahtarını sayaç sayfasına, kanal numarasını Ayarlar'a yazın.
+
+Sürü yolu çizme: Gözlem > Sürü yolları > Haritada çiz. Yollar yalnızca çizilen telefonda durur, silmeden önce QGIS için indirin.
