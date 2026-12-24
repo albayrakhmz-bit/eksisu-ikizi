@@ -17,7 +17,7 @@ async function getir(u,sn=30){const d=new AbortController,s=setTimeout(()=>d.abo
 // 10 metrelik piksel <-> enlem, boylam
 const enBoy=(x,y)=>[KONUM[0]+x*KONUM[2]+y*KONUM[4],KONUM[1]+x*KONUM[3]+y*KONUM[5]];
 const piksel=(la,lo)=>{const a=la-KONUM[0],b=lo-KONUM[1],d=KONUM[2]*KONUM[5]-KONUM[4]*KONUM[3];return[(a*KONUM[5]-b*KONUM[4])/d,(b*KONUM[2]-a*KONUM[3])/d]};
-const BOLGE=['Seyrek-kuru çayır','Sazlık içi','Nemli kenar ve kaynak çevresi'],SINIF=['','Düşük','Orta','Yüksek'],RENK=['','#8cc084','#f3b73b','#c22f2a'],YANGIN=['','Düşük','Orta','Yüksek'];
+const BOLGE=['Seyrek bitkili alan','Sazlık içi','Nemli kenar ve kaynak çevresi'],SINIF=['','Düşük','Orta','Yüksek'],RENK=['','#8cc084','#f3b73b','#c22f2a'],YANGIN=['','Düşük','Orta','Yüksek'];
 
 // ---------- 2. VERİ ALMA ----------
 const HAVA_ALAN='temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,snow_depth',YER='latitude=39.7196&longitude=39.6217&timezone=Europe%2FIstanbul';
@@ -63,30 +63,31 @@ const PC='https://planetarycomputer.microsoft.com/api/';
 let sahneler=[...SAHNE,...depo.al('sahneler',[])];
 const uygunGun=t=>{const g=yilGunu(t);return g>=75&&g<=325}; // mevsim normali yalnızca bu günler için var
 const ICERDE=(()=>{const p=SINIR_PX.split(' ').map(q=>q.split(',').map(Number)),m=new Uint8Array(180*190);for(let r=0;r<190;r++)for(let c=0;c<180;c++){const x=c*2+1,y=r*2+1;let ic=0;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])ic^=1;m[r*180+c]=ic}return m})();
+try{for(const k of Object.keys(localStorage))if(/^eksisu-m-h-/.test(k))localStorage.removeItem(k)}catch{} // eski sınırın (340 hücre) kayıtlarını siler
 const uyduBellek=new Map;
 async function uyduHucre([t,id,kayma]){
   if(uyduBellek.has(t))return uyduBellek.get(t);
-  let v=depo.al('h-'+t);
+  let v=depo.al('h440-'+t);
   if(!v){
     const b=await(await getir(`${PC}data/v1/item/bbox/551500,4394900,555100,4398700/180x190.npy?collection=sentinel-2-l2a&item=${id}&assets=B08&assets=B11&assets=SCL&coord_crs=epsg:32637&dst_crs=epsg:32637&resampling=nearest`,60)).arrayBuffer();
     const bas=10+new DataView(b).getUint16(8,true),n=180*190;if(b.byteLength<bas+n*8)throw Error('Uydu dosyası eksik geldi.');
     const d=new Uint16Array(b.slice(bas)),of=kayma?1000:0;
     v=HUCRE.map(h=>{let s=0,k=0,tum=0;for(let a=0;a<5;a++)for(let c=0;c<5;c++){const i=(h[2]/2+a)*180+h[1]/2+c;if(!ICERDE[i])continue;tum++;const scl=d[2*n+i];if(!d[3*n+i]||![2,4,5,6,7].includes(scl))continue;const ni=Math.max(1,d[i]-of),sw=Math.max(1,d[n+i]-of);s+=(ni-sw)/(ni+sw);k++}return k*2>=tum&&k?Math.round(s/k*1000):null});
-    depo.yaz('h-'+t,v);
+    depo.yaz('h440-'+t,v);
   }
   uyduBellek.set(t,v);return v;
 }
 // Verilen tarihten önceki en yeni kullanılabilir görüntü
 async function uyduSec(t){
   const a=sahneler.filter(s=>s[0]<=t&&uygunGun(s[0])).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,4);let hata=null;
-  for(const s of a){try{const v=await uyduHucre(s);if(v.filter(q=>q!=null).length>=170)return{tarih:s[0],id:s[1],kayma:s[2],v}}catch(e){hata=e}}
+  for(const s of a){try{const v=await uyduHucre(s);if(v.filter(q=>q!=null).length>=HUCRE.length/2)return{tarih:s[0],id:s[1],kayma:s[2],v}}catch(e){hata=e}}
   if(hata)throw hata;return null;
 }
 async function yeniSahneAra(){
   const son=sahneler.reduce((a,s)=>s[0]>a?s[0]:a,''),bas=iso(new Date(+gunden(son)+GUN));if(bas>bugun())return;
   const j=await(await getir(`${PC}stac/v1/collections/sentinel-2-l2a/items?bbox=39.600,39.702,39.643,39.737&datetime=${bas}T00:00:00Z/${bugun()}T23:59:59Z&limit=1000`,60)).json(),ek=new Map;
   for(const s of j.features){const p=s.properties,t=p.datetime.slice(0,10);if(s.id.includes('_T37SED_')&&p['eo:cloud_cover']<40&&p['s2:nodata_pixel_percentage']<60&&uygunGun(t))ek.set(t,[t,s.id,parseFloat(p['s2:processing_baseline'])>=4?1:0])}
-  const iyi=[];for(const s of ek.values()){const v=await uyduHucre(s);if(v.filter(q=>q!=null).length>=170)iyi.push(s)}
+  const iyi=[];for(const s of ek.values()){const v=await uyduHucre(s);if(v.filter(q=>q!=null).length>=HUCRE.length/2)iyi.push(s)}
   if(iyi.length){depo.yaz('sahneler',[...depo.al('sahneler',[]),...iyi]);sahneler.push(...iyi)}
   depo.yaz('sahne-arama',Date.now());
 }
@@ -144,14 +145,14 @@ const VEKTOR={sinir:['Bataklık sınırı',cizgi('sinir','#123a3c',{weight:3}),1
 for(const k in VEKTOR)if(VEKTOR[k][2])VEKTOR[k][1].addTo(hr);
 // Coğrafi yapı: hazır harita resimleri (k-*.png), hepsi aynı çerçevede
 const YON=['kuzey','kuzeydoğu','doğu','güneydoğu','güney','güneybatı','batı','kuzeybatı'],yonAd=d=>YON[Math.floor(((d+22.5)%360)/45)],KISA={K:0,KD:1,D:2,GD:3,G:4,GB:5,B:6,KB:7};
-const COG={arazi:{ad:'Arazi örtüsü',l:[['#3f7d4a','Sık kamış'],['#b9cf7a','Seyrek saz, sulak çayır'],['#2f7fc1','Su'],['#14532d','Ağaç'],['#e3dda0','Çayır, mera'],['#d9a25f','Tarım'],['#8e8e8e','Yapı'],['#cdbba7','Çıplak']],n:'2021 uydu haritası. Harita sık kamışı ağaç sayıyordu, fotoğrafla karşılaştırılıp düzeltildi.'},
-  su:{ad:'Su ve ıslaklık',l:[['#08519c','Açık su'],['#4fa3dc','Zaman zaman su görülüyor'],['#9fd3c7','Çoğu zaman ıslak'],['#eadfb8','Su görülmedi']],n:'2024–2026 arasındaki 24 uydu görüntüsünden. Uydu, kamışın altında kalan suyu göremez.'},
+const COG={arazi:{ad:'Arazi örtüsü',l:[['#2c7a3d','Kamışlık'],['#a9d06c','Sulak çayır'],['#dfd88f','Kuru çayır'],['#b7a48f','Islak, çamurlu zemin'],['#faf6ea','Tuzlu düzlük'],['#1c68ae','Su'],['#86c5e8','Mevsimlik su'],['#c0935a','Tepe']],n:'2024–2026 arasındaki dokuz uydu görüntüsünden çıkarıldı, sahada doğrulanmadı. Renksiz yerler tarla, yerleşim ve dağdır.'},
+  su:{ad:'Su ve ıslaklık',l:[['#08519c','Açık su'],['#4fa3dc','Zaman zaman su görülüyor'],['#9fd3c7','Çoğu zaman ıslak'],['#eadfb8','Su görülmedi']],n:'2024–2026 arasındaki 24 uydu görüntüsünden. Uydu, kamışın altında kalan suyu göremez. Renksiz yerler hesaba katılmadı.'},
   egim:{ad:'Eğim',l:[['#f3f1e4','%0'],['#dfa164','%6'],['#7a2e1e','%12 ve üstü']],n:'Copernicus yükseklik modelinden. Model kamış ve binaların tepesini ölçer.'},
   yukselti:{ad:'Yükselti',l:[['#3f7f6b','1135 m'],['#efe0a8','1185 m'],['#8a5f3e','1235 m ve üstü']],n:'Copernicus yükseklik modeli, 30 m.'},
   kil:{ad:'Toprakta kil oranı',l:[['#f6e7c8','%24'],['#c98f55','%32'],['#6e3f22','%40']],n:'SoilGrids küresel toprak modeli, 250 m. Sazlıkta ölçüm değildir. Boş yerlerde veri yok.'},
   metan:{ad:'Metan oluşma olasılığı',l:[['#efe6f2','Düşük'],['#b48ac9','Orta'],['#6a2c91','Yüksek']],n:'Metan ölçümü değildir. Suyla kaplı veya sürekli ıslak yerlerde metan oluşabileceği varsayılarak hesaplandı.'}};
 let cog='yok',cogKatman=null;hr.createPane('cog').style.zIndex=250;
-function cogKur(){if(cogKatman)cogKatman.remove();cogKatman=cog==='yok'?null:L.imageOverlay(`k-${cog}.png`,KATMAN_SINIR,{pane:'cog',opacity:.8,attribution:cog==='arazi'?'© ESA WorldCover 2021':cog==='su'?'Copernicus Sentinel-2':cog==='kil'?'SoilGrids, ISRIC':'© DLR, Airbus (Copernicus DEM)'}).addTo(hr)}
+function cogKur(){if(cogKatman)cogKatman.remove();cogKatman=cog==='yok'?null:L.imageOverlay(`k-${cog}.png`,KATMAN_SINIR,{pane:'cog',opacity:.8,attribution:cog==='arazi'||cog==='su'||cog==='metan'?'Copernicus Sentinel-2':cog==='kil'?'SoilGrids, ISRIC':'© DLR, Airbus (Copernicus DEM)'}).addTo(hr)}
 const ok=(d,r,b=26)=>L.divIcon({className:'ok',iconSize:[b,b],html:`<svg viewBox="0 0 24 24" style="transform:rotate(${d}deg)"><path d="M12 2l6 8h-4v12h-4V10H6z" fill="${r}" stroke="#fff" stroke-width="1.3"/></svg>`});
 VEKTOR.koruma=['Kesin korunacak alan',L.layerGroup(KORUMA.map(p=>L.polygon(p,{renderer:ciz,color:'#b3261e',weight:2.5,dashArray:'7 5',fill:false,interactive:false}))),1];
 VEKTOR.akis=['Su akış yönü (açık oklar eğimden tahmin)',L.layerGroup([...KATMAN.su.flatMap(p=>{let u=0;const s=[];for(let i=1;i<p.length;i++){const d=hr.distance(p[i-1],p[i]);u+=d;if(u>700||(i===p.length-1&&!s.length&&u>200)){u=0;const a=(Math.atan2((p[i][1]-p[i-1][1])*Math.cos(39.72*Math.PI/180),p[i][0]-p[i-1][0])*180/Math.PI+360)%360;s.push(L.marker(p[i],{icon:ok(a,'#1f78b4'),interactive:false,keyboard:false}))}}return s}),...OKLAR.map(o=>L.marker([o[0],o[1]],{icon:ok(o[2],'#6fb7e0',20),interactive:false,keyboard:false}))]),0];
@@ -224,7 +225,7 @@ function hucreAc(i){
 }
 // Seçilen hücreyi pencerenin kapatmadığı yere kaydırır
 function gorunurYap(i){const w=$('pencere'),b=hr.getSize(),yan=w.offsetWidth<b.x,n=hr.latLngToContainerPoint(kareler[i].getBounds().getCenter()),hx=yan?(b.x-w.offsetWidth)/2:b.x/2,hy=yan?b.y/2:Math.max(40,(b.y-w.offsetHeight)/2);if(yan?n.x>b.x-w.offsetWidth-30:n.y>b.y-w.offsetHeight-30){if(!onceki)onceki=hr.getCenter();hr.panBy([n.x-hx,n.y-hy])}}
-function hucreCog(i){const[e,a,s,w,u,m,kil,kum,ph,oc]=COGRAFYA[i],r=(x,y)=>`<tr><td>${x}</td><td>${y}</td></tr>`;return`<h3>Coğrafi yapı</h3><table>${r('Eğim','%'+tr(e,1)+(e<.5?', düz':', '+YON[KISA[a]]+' yönüne'))}${r('Sık kamış','%'+tr(s))}${r('Su görülen alan','%'+tr(u))}${r('Islak görülme sıklığı','%'+tr(w))}${r('Metan oluşma olasılığı',['','Düşük','Orta','Yüksek'][m])}${r('Toprak (model)',`kil %${kil}, kum %${kum}`)}${r('Toprak pH (model)',tr(ph,1))}</table><p class="soluk">Toprak değerleri 250 m’lik küresel modelden gelir. Aslay ve Kandemir (2009) Erzincan sütotunun yetiştiği yerde toprak pH’sini 8,15–9,10 ölçtü.</p>`}
+function hucreCog(i){const[e,a,s,w,u,m,kil,kum,ph,oc]=COGRAFYA[i],r=(x,y)=>`<tr><td>${x}</td><td>${y}</td></tr>`;return`<h3>Coğrafi yapı</h3><table>${r('Eğim','%'+tr(e,1)+(e<.5?', düz':', '+YON[KISA[a]]+' yönüne'))}${r('Kamışlık','%'+tr(s))}${r('Su görülen alan','%'+tr(u))}${r('Islak görülme sıklığı','%'+tr(w))}${r('Metan oluşma olasılığı',['','Düşük','Orta','Yüksek'][m])}${r('Toprak (model)',`kil %${kil}, kum %${kum}`)}${r('Toprak pH (model)',tr(ph,1))}</table><p class="soluk">Toprak değerleri 250 m’lik küresel modelden gelir. Aslay ve Kandemir (2009) Erzincan sütotunun yetiştiği yerde toprak pH’sini 8,15–9,10 ölçtü.</p>`}
 function hucreGrafik(i){ // hücrenin mevsim normali, son ölçüm ve ikizin tahmini
   const X=g=>34+(g-75)/250*300,Y=v=>14+(.5-v)/.7*112,n=NORMAL[i].map((v,j)=>`${X(75+j*10).toFixed(1)},${Y(v/1000).toFixed(1)}`).join(' ');let s='';
   if(uydu&&uydu.v[i]!=null){const g=yilGunu(uydu.tarih),v=uydu.v[i]/1000,d=v-normal(i,g);let p='';for(let k=0;k<=35&&g+k<=325;k+=5)p+=(p?' ':'')+X(g+k).toFixed(1)+','+Y(normal(i,g+k)+d*KALAN**k).toFixed(1);s=`<polyline points="${p}" fill="none" stroke="#f47230" stroke-width="2.5"/><circle cx="${X(g)}" cy="${Y(v)}" r="4.5" fill="#257de0" stroke="var(--bg)" stroke-width="2"/>`}
